@@ -1,0 +1,113 @@
+
+services:
+  # API Gateway
+  api-gateway:
+    build: ./api-gateway
+    ports:
+      - "8080:8080"
+    environment:
+      - SALES_API_URL=http://sales-data-product:5001
+      - MARKETING_API_URL=http://marketing-data-product:5002
+      - CATALOG_API_URL=http://data-catalog:5003
+    depends_on:
+      - sales-data-product
+      - marketing-data-product
+      - data-catalog
+    networks:
+      - datamesh-network
+
+  # Sales Department - Data Product
+  sales-data-product:
+    build: ./departments/sales/data-product
+    ports:
+      - "5001:5001"
+    environment:
+      - DATABASE_URL=postgresql://sales_user:sales_pass@sales-db:5432/sales_db
+      - DEPARTMENT=Sales
+    depends_on:
+      - sales-db
+    networks:
+      - datamesh-network
+    volumes:
+      - ./departments/sales/data-product:/app
+
+  sales-db:
+    image: postgres:15-alpine
+    environment:
+      - POSTGRES_USER=sales_user
+      - POSTGRES_PASSWORD=sales_pass
+      - POSTGRES_DB=sales_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - sales-data:/var/lib/postgresql/data
+      - ./departments/sales/init-db:/docker-entrypoint-initdb.d
+    networks:
+      - datamesh-network
+
+  # Marketing Department - Data Product
+  marketing-data-product:
+    build: ./departments/marketing/data-product
+    ports:
+      - "5002:5002"
+    environment:
+      - DATABASE_URL=postgresql://marketing_user:marketing_pass@marketing-db:5432/marketing_db
+      - DEPARTMENT=Marketing
+    depends_on:
+      - marketing-db
+    networks:
+      - datamesh-network
+    volumes:
+      - ./departments/marketing/data-product:/app
+
+  marketing-db:
+    image: postgres:15-alpine
+    environment:
+      - POSTGRES_USER=marketing_user
+      - POSTGRES_PASSWORD=marketing_pass
+      - POSTGRES_DB=marketing_db
+    ports:
+      - "5433:5432"
+    volumes:
+      - marketing-data:/var/lib/postgresql/data
+      - ./departments/marketing/init-db:/docker-entrypoint-initdb.d
+    networks:
+      - datamesh-network
+
+  # Data Catalog Service
+  data-catalog:
+    build: ./data-catalog
+    ports:
+      - "5003:5003"
+    environment:
+      - CATALOG_DB_URL=postgresql://catalog_user:catalog_pass@catalog-db:5432/catalog_db
+    depends_on:
+      - catalog-db
+    networks:
+      - datamesh-network
+    volumes:
+      - ./data-catalog:/app
+
+  catalog-db:
+    image: postgres:15-alpine
+    environment:
+      - POSTGRES_USER=catalog_user
+      - POSTGRES_PASSWORD=catalog_pass
+      - POSTGRES_DB=catalog_db
+    ports:
+      - "5434:5432"
+    volumes:
+      - catalog-data:/var/lib/postgresql/data
+      - ./data-catalog/init-db:/docker-entrypoint-initdb.d
+    networks:
+      - datamesh-network
+
+networks:
+  datamesh-network:
+    driver: bridge
+
+volumes:
+  sales-data:
+  marketing-data:
+  catalog-data:
+
